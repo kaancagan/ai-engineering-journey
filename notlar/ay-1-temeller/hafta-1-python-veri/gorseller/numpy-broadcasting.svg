@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" font-family="Helvetica, Arial, sans-serif">
+  <rect width="720" height="300" fill="#ffffff"/>
+
+  <text x="20" y="28" font-size="16" font-weight="700" fill="#16211d">NumPy Broadcasting — Şekli (3,4) olan bir dizi ile Şekli (4,) olan bir diziyi toplamak</text>
+
+  <!-- Matrix A (3x4) -->
+  <text x="40" y="60" font-size="13" fill="#4c5c53">A, şekil (3, 4)</text>
+  <g stroke="#1f5f4d" stroke-width="1.5" fill="#e0ede8">
+    <!-- 3 rows x 4 cols grid, cell 40x28 starting at (40,70) -->
+    <g>
+      <rect x="40" y="70" width="40" height="28"/><rect x="80" y="70" width="40" height="28"/><rect x="120" y="70" width="40" height="28"/><rect x="160" y="70" width="40" height="28"/>
+      <rect x="40" y="98" width="40" height="28"/><rect x="80" y="98" width="40" height="28"/><rect x="120" y="98" width="40" height="28"/><rect x="160" y="98" width="40" height="28"/>
+      <rect x="40" y="126" width="40" height="28"/><rect x="80" y="126" width="40" height="28"/><rect x="120" y="126" width="40" height="28"/><rect x="160" y="126" width="40" height="28"/>
+    </g>
+  </g>
+  <g font-size="12" fill="#16211d" text-anchor="middle">
+    <text x="60" y="88">1</text><text x="100" y="88">2</text><text x="140" y="88">3</text><text x="180" y="88">4</text>
+    <text x="60" y="116">5</text><text x="100" y="116">6</text><text x="140" y="116">7</text><text x="180" y="116">8</text>
+    <text x="60" y="144">9</text><text x="100" y="144">10</text><text x="140" y="144">11</text><text x="180" y="144">12</text>
+  </g>
+
+  <text x="235" y="115" font-size="22" fill="#a85a26" text-anchor="middle">+</text>
+
+  <!-- Vector B (4,) -->
+  <text x="270" y="60" font-size="13" fill="#4c5c53">B, şekil (4,)</text>
+  <g stroke="#a85a26" stroke-width="1.5" fill="#f3e3d4">
+    <rect x="270" y="70" width="40" height="28"/><rect x="310" y="70" width="40" height="28"/><rect x="350" y="70" width="40" height="28"/><rect x="390" y="70" width="40" height="28"/>
+  </g>
+  <g font-size="12" fill="#16211d" text-anchor="middle">
+    <text x="290" y="88">10</text><text x="330" y="88">20</text><text x="370" y="88">30</text><text x="410" y="88">40</text>
+  </g>
+
+  <!-- B "stretched" ghost copies to align under each row of A -->
+  <g stroke="#a85a26" stroke-width="1" fill="#f3e3d4" opacity="0.45" stroke-dasharray="3,2">
+    <rect x="270" y="98" width="40" height="28"/><rect x="310" y="98" width="40" height="28"/><rect x="350" y="98" width="40" height="28"/><rect x="390" y="98" width="40" height="28"/>
+    <rect x="270" y="126" width="40" height="28"/><rect x="310" y="126" width="40" height="28"/><rect x="350" y="126" width="40" height="28"/><rect x="390" y="126" width="40" height="28"/>
+  </g>
+  <text x="270" y="172" font-size="11.5" fill="#4c5c53" font-style="italic">NumPy, B'yi 3 satıra "hayalen" kopyalar — belleği gerçekten kopyalamaz</text>
+
+  <text x="475" y="115" font-size="22" fill="#1f5f4d" text-anchor="middle">=</text>
+
+  <!-- Result C (3x4) -->
+  <text x="510" y="60" font-size="13" fill="#4c5c53">Sonuç, şekil (3, 4)</text>
+  <g stroke="#16211d" stroke-width="1.5" fill="#eef1ef">
+    <rect x="510" y="70" width="42" height="28"/><rect x="552" y="70" width="42" height="28"/><rect x="594" y="70" width="42" height="28"/><rect x="636" y="70" width="42" height="28"/>
+    <rect x="510" y="98" width="42" height="28"/><rect x="552" y="98" width="42" height="28"/><rect x="594" y="98" width="42" height="28"/><rect x="636" y="98" width="42" height="28"/>
+    <rect x="510" y="126" width="42" height="28"/><rect x="552" y="126" width="42" height="28"/><rect x="594" y="126" width="42" height="28"/><rect x="636" y="126" width="42" height="28"/>
+  </g>
+  <g font-size="12" fill="#16211d" text-anchor="middle">
+    <text x="531" y="88">11</text><text x="573" y="88">22</text><text x="615" y="88">33</text><text x="657" y="88">44</text>
+    <text x="531" y="116">15</text><text x="573" y="116">26</text><text x="615" y="116">37</text><text x="657" y="116">48</text>
+    <text x="531" y="144">19</text><text x="573" y="144">30</text><text x="615" y="144">41</text><text x="657" y="144">52</text>
+  </g>
+
+  <text x="20" y="210" font-size="12.5" fill="#16211d" font-weight="600">Kural:</text>
+  <text x="20" y="230" font-size="12.5" fill="#4c5c53">Sağdan sola karşılaştır: boyutlar eşitse ya da biri 1 (yoksa yok) ise uyumludur.</text>
+  <text x="20" y="248" font-size="12.5" fill="#4c5c53">A: (3, 4)  ·  B: (4,) → (1, 4) kabul edilir  ·  4=4 ✓, 3 ve 1 uyumlu ✓  →  Sonuç: (3, 4)</text>
+  <text x="20" y="272" font-size="12.5" fill="#4c5c53">Bu sayede for-loop yazmadan, B'yi A'nın her satırına "otomatik" uygulamış oluyorsun.</text>
+</svg>
