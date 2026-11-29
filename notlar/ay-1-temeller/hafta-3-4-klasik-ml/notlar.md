@@ -165,15 +165,80 @@ Derinlik d → en fazla 2^d yaprak (4 → 16). CV ile seçim:
 
 ---
 
-## 8. Kaynaklar
+## 8. Hafta 4 — Oturum 2: Doğruluk yeterli mi? (Confusion matrix, precision, recall, F1)
+
+Notebook: `kod/ay-1/hafta-4/hafta-4-oturum-2-metrikler.ipynb` — aynı tek bölme (`random_state=42`), derinlik 4.
+
+### 8.1 Modelin üç metodu
+| Metot | Ne yapar | Döndürür |
+|---|---|---|
+| `.fit(X_train, y_train)` | eğitir | modelin kendisi |
+| `.predict(X_test)` | her yolcuya 0/1 der | `[0 0 1 0 1 ...]` |
+| `.score(X_test, y_test)` | `predict` + doğruluk | tek sayı (0.849) |
+
+`X_test` = sorular, `y_test` = cevap anahtarı, `tahmin` = öğrencinin cevapları. Metrikler **cevapları** karşılaştırır: `confusion_matrix(y_test, tahmin)` — `X_test` değil.
+
+### 8.2 Confusion matrix (karışıklık matrisi)
+|  | Tahmin: öldü (N) | Tahmin: yaşadı (P) | Toplam |
+|---|---|---|---|
+| **Gerçek: öldü** | **TN = 101** ✅ | **FP = 9** ❌ yanlış alarm | 110 |
+| **Gerçek: yaşadı** | **FN = 18** ❌ kaçırılan | **TP = 51** ✅ | 69 |
+| **Model dedi** | 119 | 60 | 179 |
+
+- **Okuma:** 2. harf = model ne dedi (P/N), 1. harf = doğru muydu (T/F). FN = "öldü dedi, yanlıştı" → kaçırılan yaşayan.
+- **Satırlar = gerçek, sütunlar = tahmin.** Köşegen = doğrular.
+- Doğruluk matrisin içinde: (TN + TP) / toplam = 152 / 179 = %84.9 → `.score()` ile aynı.
+- 🔥 Yangın alarmı: FP = yanlış alarm (can sıkıcı), FN = yangını kaçırmak (tehlikeli). **İki hata eşit derecede kötü değil.**
+
+### 8.3 Bulgu: model "öldü" demeye yatkın
+- FN (18) = 2 × FP (9). Gerçekte 110 kişi öldü, model **119** kişiye "öldü" dedi.
+- Kaçırılan 18 yaşayanın **16'sı erkek** (1. sınıf 8, 2. sınıf 2, 3. sınıf 6), 2'si 3. sınıf kadın.
+- **Neden:** Erkeklerin sadece %19'u yaşadı → "erkekse öldü" kuralı çoğunlukla doğru, bedeli yaşayan erkekleri kaçırmak. Karışık yapraklarda (3. sınıf kadın: %50) çoğunluk kazanır.
+
+> **Kural:** Veride azınlık olan sınıf, model tarafından kaçırılmaya yatkındır (kanser hastaları, dolandırıcılar, arızalı ürünler).
+
+### 8.4 Baseline ve `DummyClassifier`
+- **Baseline** = kavram: geçilmesi gereken basit referans (herkese "öldü" %61.5, "kadınsa yaşadı" ~%79, önceki model %81...).
+- **`DummyClassifier(strategy="most_frequent")`** = özelliklere hiç bakmayan baseline'ı üreten araç. Gerçek model gibi `fit/predict/score` var → diğer araçlara aynı şekilde verilir.
+- Matrisi: `[[110, 0], [69, 0]]` → doğruluk %61.5 ama **TP = 0**, tek yaşayanı bile bulamadı.
+- ☀️ Çöldeki tahminci: her gün "güneşli" diyen %82 tutturur ama yağmuru hiç bilemez.
+
+> **Kural:** Doğruluk işe yaramaz bir modeli gizleyebilir. %1 hasta varsa "herkes sağlıklı" = %99 doğruluk, 0 hasta bulundu.
+
+### 8.5 Recall, precision, F1
+| Ölçüt | Soru | Formül | Payda | Ağaç |
+|---|---|---|---|---|
+| **Recall** (duyarlılık) | Gerçek yaşayanların kaçını buldum? | TP / (TP + FN) | alt satır | 51/69 = **%73.9** |
+| **Precision** (kesinlik) | "Yaşadı" dediklerimin kaçı doğru? | TP / (TP + FP) | sağ sütun | 51/60 = **%85.0** |
+| **F1** | İkisi birden iyi mi? | 2·P·R / (P + R) | — | **%79.1** |
+
+- 🐟 **Balık ağı:** recall = göldeki balıkların kaçını yakaladım, precision = ağdakilerin kaçı balık (ayakkabı değil). Ağı büyüt → recall ↑, precision ↓.
+- Ağaç precision > recall → **temkinli**: "yaşadı" demeden emin olmak istiyor, bedeli kaçırmak.
+- **F1 = harmonik ortalama** → düşük olana çekilir (P %100, R %1 → normal ort. %50.5, F1 %2). Zincir en zayıf halkası kadar sağlam.
+- **İsim:** "F" tarihsel bir isim (E ölçüsünden sonra), anlamı yok. "1" = β = 1, precision ve recall eşit ağırlık. F2 → recall daha önemli, F0.5 → precision daha önemli (`fbeta_score`).
+- scikit-learn: `precision_score`, `recall_score`, `f1_score` — elle hesapla aynı sonuç. `zero_division=0`: aptal model hiç "yaşadı" demediği için 0/0 → hata yerine 0.
+
+| | Doğruluk | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Ağaç | %84.9 | %85.0 | %73.9 | %79.1 |
+| Aptal | %61.5 | %0 | %0 | %0 |
+
+### 8.6 scikit-learn
+Python'un klasik ML kütüphanesi (`sklearn`). Algoritmayı yazmak yerine problemi çözmeye odaklanırsın. Her model aynı API: `fit / predict / score`. İsimlendirme: ölçüt + `_score`. Derin öğrenme için (Ay 2) PyTorch.
+
+> **Kural:** Doğruluk yetmez — her zaman confusion matrix, precision ve recall'a da bak.
+
+---
+
+## 9. Kaynaklar
 1. **[DeepLearning.AI — Machine Learning Specialization](https://www.deeplearning.ai/courses/machine-learning-specialization/)** (Andrew Ng) — 1. kurs, 1–3. haftalar: regresyon, sınıflandırma. Alanın en çok önerilen giriş dersi. Coursera'da ücretsiz "audit" ile izlenebilir, Türkçe altyazı var.
 2. **Türkçe video (Murat Karakaya Akademi):** [Dengesiz Veri Kümelerinde Başarım Ölçütleri](https://www.youtube.com/playlist?list=PLQflnv_s49v_MRG1wQK8nWO_wDMRMNTQH) (3 video) — Hafta 4'teki precision/recall/ROC konusu için.
 3. *(İsteğe bağlı, derinleşmek için)* [Stanford CS229](https://cs229.stanford.edu/) ders notları.
 
-## 9. SQL (ek — rotada yok, haftada 1–2 saat)
+## 10. SQL (ek — rotada yok, haftada 1–2 saat)
 Hafta 3'ten itibaren paralel: Titanic verisini bir SQLite veritabanına koyup Hafta 1 sorularını SQL ile cevaplamak, sonra [Kaggle — Intro to SQL](https://www.kaggle.com/learn/intro-to-sql).
 
-## 10. Durum
+## 11. Durum
 **Hafta 3**
 - [ ] Notebook: ilk model (veri hazırlığı → train/test → baseline → karar ağacı → lojistik regresyon → ezberleme → kendi tahminin)
 - [ ] Andrew Ng ML Specialization — 1. kurs, 1. hafta
@@ -181,7 +246,8 @@ Hafta 3'ten itibaren paralel: Titanic verisini bir SQLite veritabanına koyup Ha
 
 **Hafta 4**
 - [x] Oturum 1 — cross-validation ve derinlik seçimi (`kod/ay-1/hafta-4/hafta-4-degerlendirme.ipynb`)
-- [ ] Oturum 2 — değerlendirme ölçütleri: confusion matrix, precision, recall, F1, ROC-AUC
+- [x] Oturum 2 — confusion matrix, precision, recall, F1 (`kod/ay-1/hafta-4/hafta-4-oturum-2-metrikler.ipynb`)
+- [ ] Oturum 3 — eşik değeri (`predict_proba`), ROC eğrisi, AUC
 - [ ] Regresyon (sayı tahmini) örneği
 - [ ] Kaggle projesi — uçtan uca (**teslim**)
 - [ ] SQL — 2. ders
