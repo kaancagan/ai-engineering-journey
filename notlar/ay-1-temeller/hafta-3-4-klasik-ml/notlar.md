@@ -228,17 +228,110 @@ Python'un klasik ML kütüphanesi (`sklearn`). Algoritmayı yazmak yerine proble
 
 > **Kural:** Doğruluk yetmez — her zaman confusion matrix, precision ve recall'a da bak.
 
+**Hangisi ne zaman önemli?** Kaçırmak pahalıysa → **recall** (kanser taraması, kurtarma, dolandırıcılık). Yanlış alarm pahalıysa → **precision** (spam filtresi, mahkeme kararı).
+
 ---
 
-## 9. Kaynaklar
+## 9. Hafta 4 — Oturum 3: Eşik değeri ve ROC-AUC
+
+Notebook: `kod/ay-1/hafta-4/hafta-4-oturum-3-esik-roc.ipynb` — aynı bölme (`random_state=42`), derinlik 4.
+
+### 9.1 `predict_proba` — modelin gizli olasılıkları
+- Model sadece 0/1 demez, her yolcu için `[P(öldü), P(yaşadı)]` hesaplar (satır toplamı 1). `olasiliklar[:, 1]` → yaşadı sütunu.
+- 🎓 `predict` = geçti/kaldı listesi, `predict_proba` = gerçek notlar. 49 alan da 5 alan da "kaldı" görünür.
+- Oturum 2'de kaçırılan 6. yolcu: **0.33** (kararsız, eşik düşse kurtulur). 3. yolcu: **0.11** (model çok emin yanıldı).
+- **Ağacın olasılıkları kaba:** 179 yolcu → sadece **12 farklı değer** (`np.unique`). Her değer bir yaprak: 0.108 = "eğitimde bu yaprağa düşenlerin %10.8'i yaşadı". 0.378 ile 0.655 arasında yolcu yok → eşik 0.4/0.5/0.6 aynı sonucu verir. Lojistik regresyon her yolcuya farklı puan verir.
+
+### 9.2 Eşik (threshold)
+**Olasılığı karara çeviren çizgi:** olasılık > eşik → 1, değilse → 0.
+```python
+tahmin = (olasilik > esik).astype(int)
+```
+- `predict` = `predict_proba` + eşik **0.5** (kanıt: `(olasilik > 0.5) == predict` → `True`).
+- `predict`'in eşik parametresi yok; içeride "hangi sınıf daha olası?" diye bakar, 2 sınıfta bu = 0.5. Eşiği değiştirmek için `predict_proba` + kendi eşiğin.
+- 🌡️ Aynı termometre (37.8), farklı çizgi (38 mi, 37.5 mi?) → farklı karar.
+
+| Eşik | Precision | Recall | F1 | FP | FN |
+|---|---|---|---|---|---|
+| 0.1 | %41.1 | **%97.1** | %57.8 | 96 | **2** |
+| 0.2 | %71.2 | %82.6 | %76.5 | 23 | 12 |
+| 0.35 | %75.3 | %79.7 | %77.5 | 18 | 14 |
+| 0.5 | %85.0 | %73.9 | **%79.1** | 9 | 18 |
+| 0.7 | %94.6 | %50.7 | %66.0 | 2 | 34 |
+| 0.9 | **%94.7** | %26.1 | %40.9 | **1** | 51 |
+
+- Eşik ↓ → recall ↑, precision ↓. Eşik ↑ → tersi. **FP ve FN aynı anda azalmaz.**
+- 🚤 **Kurtarma ekibi:** FN = bir insan ölür, FP = boş tur → **0.1** (69 yaşayandan 67'si bulunur). Bot kısıtlıysa 0.2. 0.5 en iyi F1'i verse de 18 kişiyi kaçırır.
+
+> **Kural:** En iyi skor ≠ en doğru karar. Eşiği veri değil, **hataların bedeli** belirler.
+
+### 9.3 ROC eğrisi
+ROC = *Receiver Operating Characteristic* (II. Dünya Savaşı radarları). **Her eşik = bir nokta:**
+- **Y ekseni — TPR** = TP / tüm yaşayanlar (69) = **recall** → yukarı iyi
+- **X ekseni — FPR** = FP / tüm ölenler (110) → sola iyi
+- Eşik 0.5 → (9/110, 51/69) = (0.08, 0.74). Eşik düştükçe eğri üzerinde sağa-yukarı kayılır.
+- **Sol üst köşe** = mükemmel, **köşegen** = yazı tura. Ağacın eğrisi basamaklı (12 olasılık).
+- `roc_curve(y_test, olasilik)` — tahmin değil **olasılık** verilir, eşikleri kendisi dener.
+
+### 9.4 AUC — eğri altındaki alan
+*Area Under the Curve.* ROC eğrisini tek sayıya özetler. 1.0 = mükemmel, 0.5 = yazı tura.
+
+**Anlamı — sıralama testi:** Rastgele 1 yaşayan + 1 ölen seç. Model yaşayana daha yüksek puan verdi mi? Doğru sıralanan çiftlerin oranı = AUC.
+
+Örnek: yaşayanlar 0.9, 0.6, 0.3 — ölenler 0.5, 0.2, 0.1 → 9 çift, 8'i doğru (sadece 0.3 < 0.5) → **AUC = 8/9 = 0.89**.
+```
+ 0.1  0.2  0.3  0.5  0.6  0.9
+ 🔴   🔴   🟢   🔴   🟢   🟢     mükemmel: 🔴🔴🔴 | 🟢🟢🟢
+```
+
+| Model (tek bölme) | AUC | Doğruluk |
+|---|---|---|
+| Ağaç | 0.879 | %84.9 |
+| Lojistik | 0.867 | %80.4 |
+| Aptal | **0.500** | %61.5 |
+
+**Faydası:**
+1. **Eşikten bağımsız** → modelleri eşik seçmeden karşılaştırırsın.
+2. İki kararı ayırır: **AUC → hangi model?**, **eşik → nerede keseyim?** (iş kuralı / maliyet).
+3. Aptal modeli yakalar: doğruluk %61.5 "idare eder" der, AUC 0.5 "işe yaramaz" der.
+4. Sektör standardı: kredi skorlama, sağlık, churn, Kaggle.
+
+Kaba yorum: 0.9+ çok iyi, **0.8–0.9 iyi**, 0.7–0.8 fena değil, 0.5–0.7 zayıf.
+
+### 9.5 Cross-validation + AUC
+```python
+cross_val_score(model, X, y, cv=5, scoring="roc_auc")   # scoring: fonksiyon adı - "_score"
+```
+- **AUC eşik şansını, CV bölme şansını** ortadan kaldırır → geriye modellerin gerçek farkı kalır.
+
+| | Tek bölme AUC | CV AUC | CV doğruluk |
+|---|---|---|---|
+| Ağaç | **0.879** | 0.850 ± 0.031 | **%82.3** |
+| Lojistik | 0.867 | **0.861 ± 0.018** | %80.4 |
+
+- **Sıralama tersine döndü:** ağacın 0.879'u şanslı bölmeydi (Oturum 1'deki %84.9 gibi).
+- Fark 0.011 < std → pratikte **berabere**. Lojistik daha **istikrarlı** (std neredeyse yarısı).
+- **Doğruluk vs AUC neden farklı?** Doğruluk sadece 0.5 çizgisine bakar, AUC sıralamaya. Ağaç 12 kaba grup yapar (aynı yapraktakiler sıralanamaz), lojistik her yolcuya farklı puan verir. Eşik değiştirilecekse lojistik biraz daha iyi seçim.
+
+> **Kural:** Modelleri **AUC + CV** ile karşılaştır, eşiği **hataların bedeliyle** seç.
+
+### 9.6 Bonus — `TunedThresholdClassifierCV` (otomatik eşik)
+CV + her turda 100 eşik dener + ortalamaya göre en iyisini seçer + tüm eğitim verisiyle yeniden eğitir.
+- `scoring="f1"` → eşik **0.566**, sonuç 0.5 ile aynı (0.378–0.655 boşluğu) → varsayılan zaten en iyisiymiş.
+- Özel maliyet (`make_scorer`), FN = 3 × FP → eşik **0.253**: FN 18 → **12**, FP 9 → 23.
+- **Araç eşiği bulur, "en iyi"yi sen tanımlarsın.** İş dünyasında eşik çoğu zaman iş kuralıyla (recall ≥ %95, kapasite, maliyet) belirlenir ve modelden ayrı (config) tutulur; PyTorch/LLM'de de aynı mantık.
+
+---
+
+## 10. Kaynaklar
 1. **[DeepLearning.AI — Machine Learning Specialization](https://www.deeplearning.ai/courses/machine-learning-specialization/)** (Andrew Ng) — 1. kurs, 1–3. haftalar: regresyon, sınıflandırma. Alanın en çok önerilen giriş dersi. Coursera'da ücretsiz "audit" ile izlenebilir, Türkçe altyazı var.
 2. **Türkçe video (Murat Karakaya Akademi):** [Dengesiz Veri Kümelerinde Başarım Ölçütleri](https://www.youtube.com/playlist?list=PLQflnv_s49v_MRG1wQK8nWO_wDMRMNTQH) (3 video) — Hafta 4'teki precision/recall/ROC konusu için.
 3. *(İsteğe bağlı, derinleşmek için)* [Stanford CS229](https://cs229.stanford.edu/) ders notları.
 
-## 10. SQL (ek — rotada yok, haftada 1–2 saat)
+## 11. SQL (ek — rotada yok, haftada 1–2 saat)
 Hafta 3'ten itibaren paralel: Titanic verisini bir SQLite veritabanına koyup Hafta 1 sorularını SQL ile cevaplamak, sonra [Kaggle — Intro to SQL](https://www.kaggle.com/learn/intro-to-sql).
 
-## 11. Durum
+## 12. Durum
 **Hafta 3**
 - [ ] Notebook: ilk model (veri hazırlığı → train/test → baseline → karar ağacı → lojistik regresyon → ezberleme → kendi tahminin)
 - [ ] Andrew Ng ML Specialization — 1. kurs, 1. hafta
@@ -247,7 +340,7 @@ Hafta 3'ten itibaren paralel: Titanic verisini bir SQLite veritabanına koyup Ha
 **Hafta 4**
 - [x] Oturum 1 — cross-validation ve derinlik seçimi (`kod/ay-1/hafta-4/hafta-4-degerlendirme.ipynb`)
 - [x] Oturum 2 — confusion matrix, precision, recall, F1 (`kod/ay-1/hafta-4/hafta-4-oturum-2-metrikler.ipynb`)
-- [ ] Oturum 3 — eşik değeri (`predict_proba`), ROC eğrisi, AUC
+- [x] Oturum 3 — eşik değeri, ROC eğrisi, AUC (`kod/ay-1/hafta-4/hafta-4-oturum-3-esik-roc.ipynb`) — bonus (`TunedThresholdClassifierCV`) yapılmadı
 - [ ] Regresyon (sayı tahmini) örneği
 - [ ] Kaggle projesi — uçtan uca (**teslim**)
 - [ ] SQL — 2. ders
