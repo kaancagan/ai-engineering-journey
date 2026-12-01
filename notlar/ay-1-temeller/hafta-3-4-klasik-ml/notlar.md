@@ -323,15 +323,180 @@ CV + her turda 100 eşik dener + ortalamaya göre en iyisini seçer + tüm eğit
 
 ---
 
-## 10. Kaynaklar
+## 10. Hafta 4 — Oturum 4: Regresyon (sayı tahmini)
+
+Notebook: `kod/ay-1/hafta-4/hafta-4-oturum-4-regresyon.ipynb` — California konut verisi (`fetch_california_housing`, 20.640 mahalle, 1990 sayımı). Hedef: medyan ev değeri, birim **100.000 $**. Bölme `random_state=42`, `stratify` **yok** (sürekli sayıda sınıf yok).
+
+**Ana fikir:** Makine aynı (veri → bölme → model → değerlendirme). Değişen şey **hatayı ölçme**: sayıda "doğru/yanlış" yok, "ne kadar ıskaladım?" var.
+
+### 10.1 Veri: tavandaki kule (sansürlü veri)
+- Histogramın sağında 5.0'da bir kule var: **965 mahalle tam `5.00001`** (en sık değer; ikincisi 122 kez). Hemen solunda (4.9–5.0) sadece 40 mahalle.
+- Sayımda 500.000 $ üstü her ev "500.001" yazılmış → gerçek değer **bilinmiyor**. 🏥 150 kg'da duran tartı.
+- Sonuç: model 2 milyonluk eve "5" deyince veri "tam bildin" der; "7" deyince hata sayar.
+- **Kural:** Histogramda tek başına fırlayan çubuk → önce veri toplama sürecinden şüphelen (tavan, "bilinmiyor" kodu, 0/999).
+
+### 10.2 Aptal model: `DummyRegressor`
+Hiçbir sütuna bakmaz, herkese **eğitim ortalamasını** söyler (2.072 ≈ 207.000 $). "Herkes öldü" modelinin sayı versiyonu. İşi: **cetvel** — her modeli buna göre ölçeriz.
+
+### 10.3 MAE ve RMSE
+`hata = gerçek − tahmin`. Düz ortalama artı/eksiyi götürür → işareti yok et:
+
+```python
+mae  = np.mean(np.abs(hata))           # ortalama mutlak hata
+rmse = np.sqrt(np.mean(hata ** 2))     # kare → ortala → kök
+```
+
+| Ölçüt | Ne sorar? | Büyük hataya |
+|---|---|---|
+| **MAE** | "Tipik olarak ne kadar ıskalıyorum?" | Normal davranır |
+| **RMSE** | "Büyük hatalar var mı?" | **Şişirir** (3 kat hata → 9 kat ceza) |
+
+- İkisi de hedefle **aynı birimde**. RMSE ≥ MAE her zaman; fark büyükse birkaç ev çok kötü tahmin ediliyor.
+- Aptal: MAE **0.906** (~91 bin $), RMSE **1.145**. RMSE'yi şişiren: ortalamadan uzak pahalı evler, özellikle kule (5 − 2.07 = 2.93 → karesi 8.6; ortalamaya yakın evde 0.07 → karesi 0.005).
+- 🎯 Dart: MAE = okların merkeze ortalama uzaklığı; RMSE = duvara saplanan oku ağır cezalandıran hakem.
+
+### 10.4 Doğrusal regresyon (`LinearRegression`)
+Lojistik regresyonun aynısı, **son adım yok**: skor olasılığa çevrilmez, skorun kendisi tahmin.
+```
+fiyat = sabit + w1 × MedInc + ... + w8 × Longitude      # nokta çarpımı: X · w + b
+```
+- Sonuç: MAE **0.533** (~53 bin $), RMSE **0.746** → aptala göre hata %41 azaldı.
+- **Kanıt:** `ev.values @ dogrusal.coef_ + dogrusal.intercept_` == `predict` (0.7191). Modelin bütün "zekâsı" 8 ağırlık + 1 sabit. (Ay 2: bir nöron = tam bu hesap.)
+- **Ağırlık okuma:** "Bu sütun 1 artarsa, diğerleri sabitken tahmin ne kadar değişir?"
+  - `MedInc` +0.449 → gelir 10 bin $ artınca fiyat ~45 bin $ artar.
+  - `Latitude` −0.42, `Longitude` −0.43 → kuzeye/iç bölgeye gittikçe ucuzlar (pahalı evler güneybatı sahilinde).
+  - `AveRooms` −, `AveBedrms` + → iki sütun birlikte hareket ediyor; ağırlıklar tek başına okunmaz.
+  - `Population` ≈ 0 → önemsiz demek değil; ağırlığın büyüklüğü **birime** bağlı.
+- **Sabit −37** saçma görünür ama "her şey 0" (ekvator, Londra) gerçekte yok. Konum katkılarını (~−15 ve ~+52) dengeleyen düzeltme terimi.
+- **Neden önce doğrusal?** Sütunlara bakan en basit model (merdiven: aptal → basit → karmaşık), okunabilir, Ay 2'nin temeli.
+
+### 10.5 R² — aptaldan ne kadar iyiyim?
+```python
+r2 = 1 - np.sum((y_test - tahmin) ** 2) / np.sum((y_test - y_test.mean()) ** 2)
+```
+"Aptalın hatasının ne kadarını yok ettim?" Birimden bağımsız not.
+
+| R² | Anlamı |
+|---|---|
+| 1 | Kusursuz |
+| 0 | Aptal kadar |
+| < 0 | Aptaldan kötü |
+
+- Doğrusal: **0.576** → hataların %58'i gitti, %42'si duruyor.
+- Aptalın R²'si **−0.000**, tam 0 değil: aptal **eğitim** ortalamasını (2.072) söylüyor, formül **test** ortalamasını kullanıyor.
+- AUC'deki "0.5 = yazı tura" ile aynı mantık: tabana göre not.
+
+### 10.6 Gerçek vs tahmin grafiği
+Köşegen = kusursuz. Üstü = fazla tahmin, altı = az tahmin.
+- ✅ Bulut köşegeni izliyor → eğilimi öğrenmiş.
+- ⚠️ Bulut köşegenden **yatık**: ucuzu pahalı, pahalıyı ucuz sanıyor (tahminleri ortaya topluyor) → sistematik hata.
+- ⚠️ Gerçek = 5'te **dikey çizgi**: kule; aynı "gerçek" için tahminler 1–7 arası.
+- ❌ **Eksi** tahmin (−1.01) ve **11.5**: doğrusal modelin alt/üst sınırı yok. 11.5'lik mahalle: hane başına 132 oda, 34 yatak odası, 36 kişi (Lake Tahoe civarı, tatil evleri) → 34 × 0.783 = tek başına +26.7.
+
+### 10.7 Karar ağacı ile regresyon (`DecisionTreeRegressor`)
+Aynı sorular, yaprakta **ortalama fiyat**. Bu yüzden tahminleri hep gerçek fiyatlar arasında kalır (eksi ya da 11.5 diyemez).
+
+| Derinlik | Eğitim R² | Test R² | Fark | Yaprak |
+|---|---|---|---|---|
+| 2 | 0.452 | 0.424 | 0.03 | 4 |
+| 4 | 0.589 | 0.554 | 0.04 | 16 |
+| **8** | 0.760 | **0.678** | 0.08 | 243 |
+| 12 | 0.899 | 0.670 | 0.23 | 2.051 |
+| sınırsız | **1.000** | 0.616 | 0.38 | 15.870 |
+| *Doğrusal* | *0.613* | *0.576* | *0.04* | — |
+
+- Derinlik 2 → en fazla **4 farklı fiyat** (yaprak sayısı) → az öğrenme (underfitting).
+- Sınırsız → 15.870 yaprak / 16.512 eğitim evi: neredeyse her eve bir yaprak → **ezberleme**.
+- **Fark sütunu:** küçük + iki not düşük = az öğreniyor; küçük + iyi = kıvamında; büyük = ezberliyor.
+- Ağaç neden doğrusalı geçti: haritayı kutulara bölebiliyor (SF, LA'da ani zıplamalar), düz çizgi bunu yapamıyor.
+
+### 10.8 Cross-validation (`KFold(shuffle=True)`)
+Veri **coğrafi sırayla** dizili → karıştırmadan bölersen her parça ayrı bölge olur. Adil karşılaştırma için:
+```python
+kf = KFold(n_splits=5, shuffle=True, random_state=42)
+cross_val_score(model, X, y, cv=kf, scoring="r2")
+```
+
+| Model | CV R² |
+|---|---|
+| Doğrusal | 0.601 ± 0.017 |
+| Ağaç 4 | 0.573 ± 0.015 |
+| Ağaç 6 | 0.642 ± 0.013 |
+| Ağaç 8 | 0.684 ± 0.009 |
+| **Ağaç 10** | **0.692 ± 0.012** |
+| Ağaç 12 | 0.678 ± 0.010 |
+| Ağaç sınırsız | 0.614 ± 0.005 |
+
+- Bu kez sıralama **tersine dönmedi** (Oturum 3'ün aksine): ağaç gerçekten daha iyi.
+- ± küçük (Titanic'te ~0.03): 20.640 satır → ölçüm kararlı.
+- 8 vs 10: fark 0.008 < std → **berabere** → basit olanı (8) seç.
+- Az öğrenme → kıvam → ezberleme eğrisi CV'de de aynı.
+
+### 10.9 Bonus — karıştırmasaydık (`shuffle=False`)
+
+| | Karıştırınca | Karıştırmadan | Parçalar (karıştırmadan) |
+|---|---|---|---|
+| Doğrusal | 0.601 ± 0.017 | 0.553 ± 0.062 | 0.55 · 0.47 · 0.55 · 0.54 · 0.66 |
+| Ağaç 10 | **0.692** ± 0.012 | 0.472 ± **0.111** | 0.37 · 0.49 · 0.61 · 0.32 · 0.57 |
+
+Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç bölge), 5 = SF Körfezi / San Jose.
+- Sıralama **tersine döndü**. Ağaç **yerleri ezberliyor** ("bu kutu pahalı") → görmediği bölgede çöküyor (parça 4: 0.32). Doğrusalın "gelir ↑ fiyat ↑" kuralı her bölgede kabaca geçerli.
+- **Kural:** CV, modelin gerçekte karşılaşacağı durumu taklit etmeli. "Bildiğim bölgede yeni ev" → karıştır. "Yeni bölge / gelecek zaman" → karıştırma (ya da gruplara/zamana göre böl). Kaggle projesinde sor: veri zamana/yere göre sıralı mı?
+
+### 10.10 Özet: sınıflandırma vs regresyon
+
+| | Sınıflandırma (Titanic) | Regresyon (California) |
+|---|---|---|
+| Cevap | Kategori (0/1) | Sayı |
+| Aptal model | En sık sınıf (`DummyClassifier`) | Ortalama (`DummyRegressor`) |
+| Basit model | Lojistik regresyon | Doğrusal regresyon |
+| Ağaç yaprağı | Çoğunluk sınıfı / oran | Ortalama değer |
+| Ölçütler | Doğruluk, precision, recall, F1, AUC | MAE, RMSE, R² |
+| Tabana göre not | AUC 0.5 = yazı tura | R² 0 = aptal |
+| `stratify` | Evet | Hayır |
+
+### 10.11 Terimler — English ↔ Türkçe
+
+| English | Türkçe | Tek cümle |
+|---|---|---|
+| Regression | Regresyon (sayı tahmini) | Cevabı bir sayı olan tahmin problemi. |
+| Target | Hedef | Tahmin etmeye çalıştığımız sütun (`y`). |
+| Feature | Özellik / sütun | Modelin baktığı bilgiler (`X`). |
+| Baseline / Dummy model | Taban / aptal model | Hiçbir şeye bakmadan ortalamayı söyleyen kıyas modeli. |
+| Error / Residual | Hata / artık | Gerçek − tahmin. |
+| Mean Absolute Error (MAE) | Ortalama mutlak hata | Hataların mutlak değerinin ortalaması. |
+| Mean Squared Error (MSE) | Ortalama kare hata | Hataların karesinin ortalaması (birimi kare). |
+| Root Mean Squared Error (RMSE) | Ortalama kare hatanın kökü | MSE'nin karekökü; büyük hatayı ağır cezalandırır. |
+| Coefficient of determination (R²) | Belirlilik katsayısı | Aptalın hatasının ne kadarını yok ettiğin. |
+| Linear regression | Doğrusal regresyon | Ağırlıklar × sütunlar + sabit = tahmin. |
+| Coefficient / Weight | Katsayı / ağırlık | Sütun 1 artınca tahminin ne kadar değiştiği. |
+| Intercept / Bias | Sabit (kesişim) | Her şey 0'ken tahmin; düzeltme terimi. |
+| Dot product | Nokta çarpımı | Eleman eleman çarp, topla (`@`). |
+| Decision tree regressor | Karar ağacı (regresyon) | Yaprağında ortalama değer söyleyen ağaç. |
+| Leaf | Yaprak | Ağacın son kutusu; bir tahmin değeri. |
+| Underfitting | Az öğrenme | Model çok basit; eğitimde de testte de kötü. |
+| Overfitting | Ezberleme | Eğitimde mükemmel, testte kötü. |
+| Cross-validation (CV) | Çapraz doğrulama | Veriyi k parçaya bölüp her parçayı bir kez test yapmak. |
+| Fold | Parça (katman) | CV'deki her bir bölüm. |
+| Shuffle | Karıştırma | Bölmeden önce satırların sırasını rastgele yapmak. |
+| Censored / Top-coded data | Sansürlü / tavanlı veri | Belli bir değerin üstü tek sayıya yığılmış veri. |
+| Outlier | Aykırı değer | Diğerlerinden çok farklı nokta (ör. 132 odalı hane). |
+| Systematic error | Sistematik hata | Hep aynı yöne kayan hata (ucuzu pahalı sanmak). |
+| Predicted vs actual plot | Gerçek–tahmin grafiği | Köşegen = kusursuz tahmin. |
+
+> **Kural:** Regresyonda her modeli **aptal modelle** kıyasla, **MAE + RMSE + R²**'ye birlikte bak, **gerçek–tahmin grafiğini** mutlaka çiz, CV'yi **gerçek kullanımı taklit edecek** şekilde kur.
+
+---
+
+## 11. Kaynaklar
 1. **[DeepLearning.AI — Machine Learning Specialization](https://www.deeplearning.ai/courses/machine-learning-specialization/)** (Andrew Ng) — 1. kurs, 1–3. haftalar: regresyon, sınıflandırma. Alanın en çok önerilen giriş dersi. Coursera'da ücretsiz "audit" ile izlenebilir, Türkçe altyazı var.
 2. **Türkçe video (Murat Karakaya Akademi):** [Dengesiz Veri Kümelerinde Başarım Ölçütleri](https://www.youtube.com/playlist?list=PLQflnv_s49v_MRG1wQK8nWO_wDMRMNTQH) (3 video) — Hafta 4'teki precision/recall/ROC konusu için.
 3. *(İsteğe bağlı, derinleşmek için)* [Stanford CS229](https://cs229.stanford.edu/) ders notları.
 
-## 11. SQL (ek — rotada yok, haftada 1–2 saat)
+## 12. SQL (ek — rotada yok, haftada 1–2 saat)
 Hafta 3'ten itibaren paralel: Titanic verisini bir SQLite veritabanına koyup Hafta 1 sorularını SQL ile cevaplamak, sonra [Kaggle — Intro to SQL](https://www.kaggle.com/learn/intro-to-sql).
 
-## 12. Durum
+## 13. Durum
 **Hafta 3**
 - [ ] Notebook: ilk model (veri hazırlığı → train/test → baseline → karar ağacı → lojistik regresyon → ezberleme → kendi tahminin)
 - [ ] Andrew Ng ML Specialization — 1. kurs, 1. hafta
@@ -341,7 +506,7 @@ Hafta 3'ten itibaren paralel: Titanic verisini bir SQLite veritabanına koyup Ha
 - [x] Oturum 1 — cross-validation ve derinlik seçimi (`kod/ay-1/hafta-4/hafta-4-degerlendirme.ipynb`)
 - [x] Oturum 2 — confusion matrix, precision, recall, F1 (`kod/ay-1/hafta-4/hafta-4-oturum-2-metrikler.ipynb`)
 - [x] Oturum 3 — eşik değeri, ROC eğrisi, AUC (`kod/ay-1/hafta-4/hafta-4-oturum-3-esik-roc.ipynb`) — bonus (`TunedThresholdClassifierCV`) yapılmadı
-- [ ] Regresyon (sayı tahmini) örneği
+- [x] Oturum 4 — regresyon: MAE, RMSE, R², doğrusal regresyon, ağaç, CV (`kod/ay-1/hafta-4/hafta-4-oturum-4-regresyon.ipynb`)
 - [ ] Kaggle projesi — uçtan uca (**teslim**)
 - [ ] SQL — 2. ders
 
