@@ -488,15 +488,50 @@ Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç b
 
 ---
 
-## 11. Kaynaklar
+## 11. Kaggle Projesi — Öğrenci Başarısı (teslim)
+
+**Klasör:** `kod/ay-1/hafta-4/kaggle-proje/` — veri `veri/` altında, SQLite veritabanı (`ogrenci.db`) notebook'un ilk hücresi tarafından oluşturulur.
+
+**Veri seçimi (2026-12-10):** *Student Performance* (Kaggle / UCI, `student-por.csv`). Portekiz'de 2 lisede Portekizce dersi alan **649 öğrenci, 33 sütun**, eksik değer yok. Notlar 0–20, **10+ geçer**. Seçilme nedeni: aynı veriden hem regresyon hem sınıflandırma doğal olarak çıkıyor; Titanic ve California'dan farklı.
+- ⚠️ Dosya **noktalı virgülle** ayrılmış → `pd.read_csv(..., sep=";")`.
+- Bonus: `student-mat.csv` (matematik, 395 öğrenci). Ortak öğrenci no yok, 13 sütunla eşleştirilir (JOIN → 382 öğrenci).
+
+**Problem (senaryo):** Okul müdürü, **yıl başında** kayıt bilgileriyle:
+1. **Regresyon:** yıl sonu notu `G3` kaç olur?
+2. **Sınıflandırma:** kim kalacak (`G3 < 10`)? → erken destek.
+
+**Projenin en büyük tuzağı — veri sızıntısı (data leakage):** `G1`, `G2` (1. ve 2. dönem notları) G3 ile çok güçlü ilişkili ama **yıl başında elde yok**. Gerçek kullanımda olmayan bir bilgiyi eğitimde vermek = modelin kopya çekmesi: testte parlar, gerçekte çöker. Oturum 2'de G1/G2'li ve G1/G2'siz sonuçları karşılaştıracağız.
+
+**Plan:**
+| Oturum | Konu | Notebook | Durum |
+|---|---|---|---|
+| 1 | Problem tanımı, SQL'e yükleme, EDA | `kaggle-oturum-1-eda.ipynb` | ⏳ Hazırlandı, yapılacak |
+| 2 | Regresyon: one-hot encoding, aptal model, doğrusal, ağaç, G1/G2 karşılaştırması | — | ⬜ |
+| 3 | Sınıflandırma: precision/recall/F1/ROC-AUC, eşik seçimi | — | ⬜ |
+| 4 | Sonuç yazısı, README, GitHub | — | ⬜ |
+
+**Oturum 1 bulguları:** *(oturum bitince eklenecek)*
+
+| English | Türkçe | Tek cümle |
+|---|---|---|
+| Exploratory Data Analysis (EDA) | Keşifsel veri analizi | Model kurmadan önce veriyi tanımak: dağılımlar, gruplar, tuhaflıklar. |
+| Data leakage | Veri sızıntısı | Gerçek kullanımda olmayan bilginin eğitime karışması. |
+| Correlation | Korelasyon | İki sütunun birlikte artıp azalma derecesi (−1 ile +1 arası). |
+| Categorical feature | Kategorik özellik | Değeri sayı değil kategori olan sütun (`GP`/`MS`). |
+| One-hot encoding | Tek-sıcak kodlama | Her kategori için ayrı 0/1 sütunu açmak. |
+| Delimiter / Separator | Ayırıcı | CSV'de sütunları ayıran karakter (`,` veya `;`). |
+
+---
+
+## 12. Kaynaklar
 1. **[DeepLearning.AI — Machine Learning Specialization](https://www.deeplearning.ai/courses/machine-learning-specialization/)** (Andrew Ng) — 1. kurs, 1–3. haftalar: regresyon, sınıflandırma. Alanın en çok önerilen giriş dersi. Coursera'da ücretsiz "audit" ile izlenebilir, Türkçe altyazı var.
 2. **Türkçe video (Murat Karakaya Akademi):** [Dengesiz Veri Kümelerinde Başarım Ölçütleri](https://www.youtube.com/playlist?list=PLQflnv_s49v_MRG1wQK8nWO_wDMRMNTQH) (3 video) — Hafta 4'teki precision/recall/ROC konusu için.
 3. *(İsteğe bağlı, derinleşmek için)* [Stanford CS229](https://cs229.stanford.edu/) ders notları.
 
-## 12. SQL (ek — rotada yok, haftada 1–2 saat)
+## 13. SQL (ek — rotada yok, haftada 1–2 saat)
 Hafta 3'ten itibaren paralel: Titanic verisini bir SQLite veritabanına koyup Hafta 1 sorularını SQL ile cevaplamak, sonra [Kaggle — Intro to SQL](https://www.kaggle.com/learn/intro-to-sql).
 
-## 13. Durum
+## 14. Durum
 **Hafta 3**
 - [ ] Notebook: ilk model (veri hazırlığı → train/test → baseline → karar ağacı → lojistik regresyon → ezberleme → kendi tahminin)
 - [ ] Andrew Ng ML Specialization — 1. kurs, 1. hafta
@@ -507,7 +542,7 @@ Hafta 3'ten itibaren paralel: Titanic verisini bir SQLite veritabanına koyup Ha
 - [x] Oturum 2 — confusion matrix, precision, recall, F1 (`kod/ay-1/hafta-4/hafta-4-oturum-2-metrikler.ipynb`)
 - [x] Oturum 3 — eşik değeri, ROC eğrisi, AUC (`kod/ay-1/hafta-4/hafta-4-oturum-3-esik-roc.ipynb`) — bonus (`TunedThresholdClassifierCV`) yapılmadı
 - [x] Oturum 4 — regresyon: MAE, RMSE, R², doğrusal regresyon, ağaç, CV (`kod/ay-1/hafta-4/hafta-4-oturum-4-regresyon.ipynb`)
-- [ ] Kaggle projesi — uçtan uca (**teslim**)
+- [ ] Kaggle projesi — uçtan uca (**teslim**) — veri: Student Performance; Oturum 1 notebook'u hazır (`kod/ay-1/hafta-4/kaggle-proje/kaggle-oturum-1-eda.ipynb`), bkz. bölüm 11
 - [ ] SQL — 2. ders
 
 ## Sıradaki adım
