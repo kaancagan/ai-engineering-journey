@@ -505,12 +505,32 @@ Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç b
 **Plan:**
 | Oturum | Konu | Notebook | Durum |
 |---|---|---|---|
-| 1 | Problem tanımı, SQL'e yükleme, EDA | `kaggle-oturum-1-eda.ipynb` | ⏳ Hazırlandı, yapılacak |
+| 1 | Problem tanımı, SQL'e yükleme, EDA | `kaggle-oturum-1-eda.ipynb` | ✅ Bitti (2026-12-11) — Alıştırma 5 yarım (`sex` ve `ORDER BY` eksik) |
 | 2 | Regresyon: one-hot encoding, aptal model, doğrusal, ağaç, G1/G2 karşılaştırması | — | ⬜ |
 | 3 | Sınıflandırma: precision/recall/F1/ROC-AUC, eşik seçimi | — | ⬜ |
 | 4 | Sonuç yazısı, README, GitHub | — | ⬜ |
 
-**Oturum 1 bulguları:** *(oturum bitince eklenecek)*
+### 11.1 Oturum 1 bulguları (EDA)
+
+**Genel:** 649 öğrenci, ortalama G3 11.91, **%84.6 geçiyor**. Herkese "geçer" diyen aptal model → doğruluk %84.6 ama recall %0. Sınıflar dengesiz → sınıflandırmada **recall + ROC-AUC**.
+
+| Grup | Öğrenci | Ort. not | Geçme % |
+|---|---|---|---|
+| `failures` = 0 / 1 / 2 / 3 | 549 / 70 / 16 / 14 | 12.51 / 8.64 / 8.81 / 8.07 | 90.7 / 54.3 / 50.0 / 35.7 |
+| `higher` no / yes | 69 / 580 | 8.80 / 12.28 | 52.2 / 88.4 |
+| `school` GP / MS | 423 / 226 | 12.58 / 10.65 | 92.4 / 69.9 |
+| `studytime` 1 / 2 / 3 / 4 | 212 / 305 / 97 / 35 | 10.84 / 12.09 / 13.23 / 13.06 | 76.4 / 86.6 / 92.8 / 94.3 |
+
+- **Asıl kopuş `failures` 0 → 1.** 2 ve 3 kez kalan gruplar küçük (16, 14); 2'nin 1'den yüksek çıkması gürültü.
+- **`higher`:** ilişki, sebep değil (*correlation is not causation*): "istemeyenler daha sık kalıyor" denir, "istemek notu yükseltir" denmez.
+- **G3 = 0 olan 15 öğrenci:** G1 4–11, `absences` 0, 14'ü MS → gerçek not değil, büyük ihtimalle **okulu bırakmışlar**; 0 = "kayıt yok" (California'daki 500 bin $ duvarı gibi). Regresyonda büyük hata, sınıflandırmada sorun yok. Bu 15 öğrenci çıkarılınca `absences`–G3 korelasyonu −0.09 → **−0.20**: bozuk kayıtlar gerçek ilişkiyi gizliyor.
+- **Korelasyon (G3 ile):** G2 0.92, G1 0.83, studytime 0.25, Medu 0.24, Fedu 0.21 · failures −0.39, Dalc −0.20, Walc −0.18. Grafik sadece sayısal sütunları gösterir (`school`, `higher` yok) → SQL tablolarıyla birlikte oku.
+- **Karar — veri sızıntısı:** G1, G2 yıl başında yok → **çıkarılacak**. Sızıntı tahmin anına bağlı (1. dönem sonunda tahmin → G1 serbest). `absences` da yıl boyunca biriktiği için sızıntı adayı → Oturum 2'de karar.
+- **Kategorik:** 17 metin sütunu; 13'ü iki değerli (0/1), 4'ü çok değerli (`Mjob`, `Fjob` 5; `reason` 4; `guardian` 3). 0, 1, 2… diye kodlamak tek katsayı → sahte sıra ve eşit aralık. Çözüm **one-hot encoding** (Oturum 2).
+
+**SQL'de yaptığım hatalar:** yazılış sırası (`FROM`'u `SELECT`'ten önce yazmak); `select higher count(*)` (virgül yok → `count` takma ad sayılır, hata `(` yanında çıkar); "en az 50" için `< 50`; `ORDER BY`'ı unutmak (GROUP BY sıralamayı garanti etmez).
+
+**Oturum 2 için açık kararlar:** G3 = 0 öğrenciler (bırak / çıkar / ayrı soru), `absences` (sızıntı mı?), one-hot encoding.
 
 | English | Türkçe | Tek cümle |
 |---|---|---|
@@ -542,7 +562,7 @@ Hafta 3'ten itibaren paralel: Titanic verisini bir SQLite veritabanına koyup Ha
 - [x] Oturum 2 — confusion matrix, precision, recall, F1 (`kod/ay-1/hafta-4/hafta-4-oturum-2-metrikler.ipynb`)
 - [x] Oturum 3 — eşik değeri, ROC eğrisi, AUC (`kod/ay-1/hafta-4/hafta-4-oturum-3-esik-roc.ipynb`) — bonus (`TunedThresholdClassifierCV`) yapılmadı
 - [x] Oturum 4 — regresyon: MAE, RMSE, R², doğrusal regresyon, ağaç, CV (`kod/ay-1/hafta-4/hafta-4-oturum-4-regresyon.ipynb`)
-- [ ] Kaggle projesi — uçtan uca (**teslim**) — veri: Student Performance; Oturum 1 notebook'u hazır (`kod/ay-1/hafta-4/kaggle-proje/kaggle-oturum-1-eda.ipynb`), bkz. bölüm 11
+- [ ] Kaggle projesi — uçtan uca (**teslim**) — veri: Student Performance; Oturum 1 (EDA) ✅ 2026-12-11 (`kod/ay-1/hafta-4/kaggle-proje/kaggle-oturum-1-eda.ipynb`), sıradaki: Oturum 2 regresyon — bkz. bölüm 11
 - [ ] SQL — 2. ders
 
 ## Sıradaki adım
