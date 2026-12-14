@@ -506,7 +506,7 @@ Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç b
 | Oturum | Konu | Notebook | Durum |
 |---|---|---|---|
 | 1 | Problem tanımı, SQL'e yükleme, EDA | `kaggle-oturum-1-eda.ipynb` | ✅ Bitti (2026-12-11) — Alıştırma 5 yarım (`sex` ve `ORDER BY` eksik) |
-| 2 | Regresyon: one-hot encoding, aptal model, doğrusal, ağaç, G1/G2 karşılaştırması | — | ⬜ |
+| 2 | Regresyon: one-hot encoding, aptal model, doğrusal, ağaç, G1/G2 karşılaştırması | `kaggle-oturum-2-regresyon.ipynb` | 🟡 Bölüm 1 bitti (2026-12-14); Bölüm 2 (ağaç, CV, G3 = 0, `absences`) kaldı |
 | 3 | Sınıflandırma: precision/recall/F1/ROC-AUC, eşik seçimi | — | ⬜ |
 | 4 | Sonuç yazısı, README, GitHub | — | ⬜ |
 
@@ -532,6 +532,32 @@ Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç b
 
 **Oturum 2 için açık kararlar:** G3 = 0 öğrenciler (bırak / çıkar / ayrı soru), `absences` (sızıntı mı?), one-hot encoding.
 
+### 11.2 Oturum 2, Bölüm 1 — One-hot encoding ve sızıntının bedeli
+
+**One-hot encoding** (`pd.get_dummies(..., dtype=int, drop_first=True)`): her kategori için ayrı 0/1 sütunu → her kategori **kendi katsayısını** alır, sahte sıra yok.
+- **`drop_first=True` neden?** Hız için değil. 5 meslek sütununun toplamı her satırda 1 = modelin **sabitiyle** (intercept) aynı bilgi → aynı bilgi iki kez girer (*multicollinearity*), katsayılar anlamsızlaşır. Tahminler bozulmaz ama katsayılar yorumlanamaz. Sadece **doğrusal modelde** gerekli; ağaçta fark etmez.
+- Atılan sütunun bilgisi kaybolmaz: diğerlerinin **hepsi 0** → atılan kategori (trafik ışığı: kırmızı ve sarı yanmıyorsa yeşil).
+- Hangisinin atıldığı **alfabetik** (`at_home`); tahminleri değiştirmez, sadece **referansı** değiştirir: katsayılar "referansa göre fark" diye okunur (termometre: Celsius / Fahrenheit, sıfır noktası farklı).
+- Sütun sayısı: her kategorik sütun **değer sayısı − 1** olur → 32 → **41** (+9). `drop_first=False` ile 58 çıkmıştı.
+
+**Sonuçlar (tek bölme, test 130 öğrenci):**
+
+| Model | Sütun | MAE | R² |
+|---|---|---|---|
+| Aptal (ortalama) | — | 2.395 | −0.032 |
+| Doğrusal — **adil** (G1, G2 yok) | 39 | **2.156** | **0.160** |
+| Doğrusal — tam (sızıntı) | 41 | 0.765 | 0.849 |
+| Doğrusal — sadece G2 | 1 | 0.731 | 0.869 |
+
+- **Aptal = geçme çizgisi:** MAE'de **altına in**, R²'de **0'ın üstüne çık**. Aptalın R²'si hep ≈ 0; küçük eksi (−0.03) şans: eğitim ortalaması 11.79, test 12.35 (G3 = 0'ların 13'ü eğitimde).
+- **Adil model** çizgiyi geçti ama az (2.4 → 2.2 puan). Düşük R² modelin kötülüğü değil, **bilginin azlığı**: zekâ, heves, öğretmen, sınav günü kayıt formunda yok. İnsan davranışı ev fiyatından zor.
+- **Sızıntının bedeli:** G1, G2 verilince R² 0.16 → 0.85. **Tek sütun (G2)** 41 sütundan iyi → model "G3 ≈ G2" kopyalıyor; G1'in bilgisi zaten G2'de, diğer 40 sütun bir şey katmıyor. ⚠️ **Sonuç fazla iyiyse önce sızıntı ara.** Müdüre **adil** model gider.
+- **Yaşanan hata:** adil modeli yanlışlıkla `adil.fit(X_tam, df["G3"])` ile eğittim → hem G1/G2 hem **test öğrencilerinin cevapları** girdi, R² 0.874 çıktı. "Fazla iyi" sonuç sızıntıyı ele verdi.
+
+**Katsayılar (adil model, not puanı):** `higher_yes` **+1.7**, `Mjob_health` +1.0 (ev hanımına göre), `studytime` +0.4 · `schoolsup_yes` **−1.6**, `failures` **−1.5**, `school_MS` −1.4.
+- EDA ile uyuşuyor → mantık kontrolü geçti. **R² "ne kadar iyi?", katsayılar "ne öğrendi?"** sorusunu cevaplar.
+- **`schoolsup_yes` −1.6 tuzağı:** ek ders notu düşürmüyor; okul ek dersi **zaten zorlanan** öğrencilere veriyor (ok ters yönde, *reverse causality*). Hastane örneği. Tahmin için işe yarar, "ek dersi kaldır" kararı için değil.
+
 | English | Türkçe | Tek cümle |
 |---|---|---|
 | Exploratory Data Analysis (EDA) | Keşifsel veri analizi | Model kurmadan önce veriyi tanımak: dağılımlar, gruplar, tuhaflıklar. |
@@ -540,6 +566,11 @@ Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç b
 | Categorical feature | Kategorik özellik | Değeri sayı değil kategori olan sütun (`GP`/`MS`). |
 | One-hot encoding | Tek-sıcak kodlama | Her kategori için ayrı 0/1 sütunu açmak. |
 | Delimiter / Separator | Ayırıcı | CSV'de sütunları ayıran karakter (`,` veya `;`). |
+| Dummy variable | Gösterge (kukla) değişken | One-hot'un ürettiği 0/1 sütunu. |
+| Reference category | Referans kategori | `drop_first` ile atılan, diğerlerinin kıyaslandığı kategori. |
+| Multicollinearity | Çoklu doğrusal bağlantı | Bir sütunun diğerlerinden hesaplanabilmesi; katsayıları anlamsızlaştırır. |
+| Intercept | Sabit | Her şey 0'ken tahmin; "hep 1 olan gizli sütunun" katsayısı. |
+| Reverse causality | Ters nedensellik | Okun ters yönde olması (düşük not → ek ders). |
 
 ---
 
@@ -562,7 +593,7 @@ Hafta 3'ten itibaren paralel: Titanic verisini bir SQLite veritabanına koyup Ha
 - [x] Oturum 2 — confusion matrix, precision, recall, F1 (`kod/ay-1/hafta-4/hafta-4-oturum-2-metrikler.ipynb`)
 - [x] Oturum 3 — eşik değeri, ROC eğrisi, AUC (`kod/ay-1/hafta-4/hafta-4-oturum-3-esik-roc.ipynb`) — bonus (`TunedThresholdClassifierCV`) yapılmadı
 - [x] Oturum 4 — regresyon: MAE, RMSE, R², doğrusal regresyon, ağaç, CV (`kod/ay-1/hafta-4/hafta-4-oturum-4-regresyon.ipynb`)
-- [ ] Kaggle projesi — uçtan uca (**teslim**) — veri: Student Performance; Oturum 1 (EDA) ✅ 2026-12-11 (`kod/ay-1/hafta-4/kaggle-proje/kaggle-oturum-1-eda.ipynb`), sıradaki: Oturum 2 regresyon — bkz. bölüm 11
+- [ ] Kaggle projesi — uçtan uca (**teslim**) — veri: Student Performance; Oturum 1 (EDA) ✅ 2026-12-11 (`kod/ay-1/hafta-4/kaggle-proje/kaggle-oturum-1-eda.ipynb`), Oturum 2 Bölüm 1 ✅ 2026-12-14 (`kaggle-oturum-2-regresyon.ipynb`), sıradaki: Oturum 2 Bölüm 2 (ağaç, CV, G3 = 0, `absences`) — bkz. bölüm 11
 - [ ] SQL — 2. ders
 
 ## Sıradaki adım
