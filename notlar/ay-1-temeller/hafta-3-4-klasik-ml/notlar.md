@@ -506,7 +506,7 @@ Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç b
 | Oturum | Konu | Notebook | Durum |
 |---|---|---|---|
 | 1 | Problem tanımı, SQL'e yükleme, EDA | `kaggle-oturum-1-eda.ipynb` | ✅ Bitti (2026-12-11) — Alıştırma 5 yarım (`sex` ve `ORDER BY` eksik) |
-| 2 | Regresyon: one-hot encoding, aptal model, doğrusal, ağaç, G1/G2 karşılaştırması | `kaggle-oturum-2-regresyon.ipynb` | 🟡 Bölüm 1 bitti (2026-12-14); Bölüm 2 (ağaç, CV, G3 = 0, `absences`) kaldı |
+| 2 | Regresyon: one-hot encoding, aptal model, doğrusal, ağaç, CV, kararlar | `kaggle-oturum-2-regresyon.ipynb`, `kaggle-oturum-2-bolum-2.ipynb` | ✅ Bitti (2026-12-14) |
 | 3 | Sınıflandırma: precision/recall/F1/ROC-AUC, eşik seçimi | — | ⬜ |
 | 4 | Sonuç yazısı, README, GitHub | — | ⬜ |
 
@@ -558,6 +558,40 @@ Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç b
 - EDA ile uyuşuyor → mantık kontrolü geçti. **R² "ne kadar iyi?", katsayılar "ne öğrendi?"** sorusunu cevaplar.
 - **`schoolsup_yes` −1.6 tuzağı:** ek ders notu düşürmüyor; okul ek dersi **zaten zorlanan** öğrencilere veriyor (ok ters yönde, *reverse causality*). Hastane örneği. Tahmin için işe yarar, "ek dersi kaldır" kararı için değil.
 
+### 11.3 Oturum 2, Bölüm 2 — Ağaç, cross-validation, kararlar
+*(Sütunlar: G1, G2 yok; CV = 5 parça, karıştırarak.)*
+
+**Sınırsız ağaç (`max_depth=None`):** eğitim R² **1.0**, test **−0.38** → **ezberleme**. Durmadan soru sorup her kutuda tek öğrenci bırakıyor, öğrencileri "ismiyle" ezberliyor. Doğrusal model ezberleyemez (her sütuna tek katsayı → genel kural).
+
+**Cross-validation:** tek bölme = tek maçın skoru, CV = 5 maçın ortalaması.
+- Aptal: **−0.01 ± 0.01** (5 parçanın hepsi ≈ 0 → Bölüm 1'deki eksi R² şanstı)
+- Doğrusal: **0.25 ± 0.09**, 5 parça **0.14–0.36** → Bölüm 1'deki 0.16 şanssızdı. Rapora **CV ortalaması (±)** yazılır.
+
+**`max_depth` = üst üste en fazla soru sayısı:**
+
+| Derinlik | 1 | 2 | 3 | 4 | 5 | 6 | 8 | 10 |
+|---|---|---|---|---|---|---|---|---|
+| CV R² | 0.17 | **0.19** | 0.12 | 0.04 | −0.04 | −0.08 | −0.19 | −0.33 |
+
+- Derinleştikçe hem kötüleşiyor hem kararsızlaşıyor (± 0.04 → 0.26). En iyi ağaç bile doğrusalı (0.25) **geçemiyor**: az veri (649) + etkiler **toplanarak** çalışıyor. California'da (20.640 mahalle, haritada ani zıplamalar) ağaç kazanmıştı.
+
+**G3 = 0 kararı:** çıkarınca R² **0.25 → 0.29**. Hile değil, iki ayrı soru: regresyonda ("okulda kalan kaç alır?") **çıkar**, 0 = "kayıt yok" (yarışı bırakan koşucuya "0 saniye" yazılmaz); sınıflandırmada ("kim kalacak?") **tut**, en riskli öğrenciler bunlar. Raporda açıkça yaz: çıkarmak değil **saklamak** hile olur.
+
+**`absences` kararı:** varken 0.291, yokken 0.276 → katkı çok küçük → **çıkar** (küçük kazanç için sızıntı riskine değmez).
+- Yaptığım hata: `X[X["absences"] == 0]` **satır** seçer (öğrenci); `X.drop(columns=["absences"])` **sütun** siler (bilgi). İstenen ikincisiydi.
+
+**Kararlar (Oturum 3 bunlarla başlıyor):**
+
+| Soru | Karar |
+|---|---|
+| G1, G2 | Çıkar (sızıntı) |
+| Doğrusal / ağaç | **Doğrusal** |
+| Rapor edilecek sayı | CV ortalaması ± |
+| G3 = 0 | Regresyonda çıkar, sınıflandırmada tut |
+| `absences` | Çıkar |
+
+**Regresyon son sonuç:** doğrusal, sıfırsız, `absences` yok → CV **R² 0.28 ± 0.04**, **MAE ≈ 1.8 puan** (aynı öğrencilerde aptal ≈ 2.2). Az ama dürüst.
+
 | English | Türkçe | Tek cümle |
 |---|---|---|
 | Exploratory Data Analysis (EDA) | Keşifsel veri analizi | Model kurmadan önce veriyi tanımak: dağılımlar, gruplar, tuhaflıklar. |
@@ -571,6 +605,8 @@ Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç b
 | Multicollinearity | Çoklu doğrusal bağlantı | Bir sütunun diğerlerinden hesaplanabilmesi; katsayıları anlamsızlaştırır. |
 | Intercept | Sabit | Her şey 0'ken tahmin; "hep 1 olan gizli sütunun" katsayısı. |
 | Reverse causality | Ters nedensellik | Okun ters yönde olması (düşük not → ek ders). |
+| Max depth | En fazla derinlik | Ağacın üst üste sorabileceği en fazla soru sayısı. |
+| Mask / Boolean filter | Maske / mantıksal filtre | Her satır için True/False listesi; `X[maske]` True olanları alır. |
 
 ---
 
@@ -593,7 +629,7 @@ Hafta 3'ten itibaren paralel: Titanic verisini bir SQLite veritabanına koyup Ha
 - [x] Oturum 2 — confusion matrix, precision, recall, F1 (`kod/ay-1/hafta-4/hafta-4-oturum-2-metrikler.ipynb`)
 - [x] Oturum 3 — eşik değeri, ROC eğrisi, AUC (`kod/ay-1/hafta-4/hafta-4-oturum-3-esik-roc.ipynb`) — bonus (`TunedThresholdClassifierCV`) yapılmadı
 - [x] Oturum 4 — regresyon: MAE, RMSE, R², doğrusal regresyon, ağaç, CV (`kod/ay-1/hafta-4/hafta-4-oturum-4-regresyon.ipynb`)
-- [ ] Kaggle projesi — uçtan uca (**teslim**) — veri: Student Performance; Oturum 1 (EDA) ✅ 2026-12-11 (`kod/ay-1/hafta-4/kaggle-proje/kaggle-oturum-1-eda.ipynb`), Oturum 2 Bölüm 1 ✅ 2026-12-14 (`kaggle-oturum-2-regresyon.ipynb`), sıradaki: Oturum 2 Bölüm 2 (ağaç, CV, G3 = 0, `absences`) — bkz. bölüm 11
+- [ ] Kaggle projesi — uçtan uca (**teslim**) — veri: Student Performance; Oturum 1 (EDA) ✅ 2026-12-11 (`kod/ay-1/hafta-4/kaggle-proje/kaggle-oturum-1-eda.ipynb`), Oturum 2 (regresyon) ✅ 2026-12-14 (`kaggle-oturum-2-regresyon.ipynb`, `kaggle-oturum-2-bolum-2.ipynb`), sıradaki: Oturum 3 sınıflandırma — bkz. bölüm 11
 - [ ] SQL — 2. ders
 
 ## Sıradaki adım
