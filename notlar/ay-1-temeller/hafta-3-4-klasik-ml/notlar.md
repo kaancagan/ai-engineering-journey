@@ -507,7 +507,7 @@ Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç b
 |---|---|---|---|
 | 1 | Problem tanımı, SQL'e yükleme, EDA | `kaggle-oturum-1-eda.ipynb` | ✅ Bitti (2026-12-11) — Alıştırma 5 yarım (`sex` ve `ORDER BY` eksik) |
 | 2 | Regresyon: one-hot encoding, aptal model, doğrusal, ağaç, CV, kararlar | `kaggle-oturum-2-regresyon.ipynb`, `kaggle-oturum-2-bolum-2.ipynb` | ✅ Bitti (2026-12-14) |
-| 3 | Sınıflandırma: precision/recall/F1/ROC-AUC, eşik seçimi | — | ⬜ |
+| 3 | Sınıflandırma: precision/recall/F1/ROC-AUC, eşik seçimi | `kaggle-oturum-3-siniflandirma.ipynb` | ✅ Bitti (2026-12-16) |
 | 4 | Sonuç yazısı, README, GitHub | — | ⬜ |
 
 ### 11.1 Oturum 1 bulguları (EDA)
@@ -592,6 +592,32 @@ Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç b
 
 **Regresyon son sonuç:** doğrusal, sıfırsız, `absences` yok → CV **R² 0.28 ± 0.04**, **MAE ≈ 1.8 puan** (aynı öğrencilerde aptal ≈ 2.2). Az ama dürüst.
 
+### 11.4 Oturum 3 — Sınıflandırma: kim kalacak?
+*(Hedef: **1 = kaldı** (G3 < 10), 100/649 = %15.4. Sütunlar: G1, G2, `absences` yok; G3 = 0 öğrenciler **var**. 38 sütun.)*
+
+- **`stratify=y`:** eğitim ve testte kalan oranı aynı (test: 20/130 = %15.4). Torbadan top çekme: %15 kırmızıysa avuçta da %15 olsun. Az görülen sınıfta şart.
+- **Aptal ("herkes geçer"):** doğruluk **%84.6**, recall **%0** (0/20). Duman dedektörü hiç ötmüyor → "%85 doğru" ama yangınların hiçbirini bulmuyor.
+- **Lojistik regresyon:** evet/hayır sorusu için; her öğrenciye **kalma olasılığı** (0–1) verir, varsayılan kural **≥ 0.5 → kalır**. Tek bölme: doğruluk %83.1 (aptaldan düşük!), recall **%10** (2/20). CM: TN 106, FP 4, FN 18, TP 2.
+- **ROC-AUC (CV, StratifiedKFold):** aptal 0.50 · **lojistik 0.78 ± 0.06** · ağaç d2 0.75 · d3 0.79 ± 0.03 · d5 0.74 · sınırsız 0.67. AUC = sıralama kalitesi (kalan ile geçenden kalana daha yüksek risk veriyor mu?), **eşikten bağımsız**. Lojistik ≈ ağaç d3 (fark ± içinde) → **basit ve açıklanabilir olan: lojistik**.
+- ⭐ **İyi AUC + kötü recall = model kötü değil, eşik yanlış yerde.** Kalanlar listenin üstünde ama risk puanları 0.5'e ulaşmıyor (testte sadece 6 öğrenci ≥ 0.5).
+
+**Eşik tablosu (test, 20 kalan / 130):**
+
+| Eşik | Çağrılan | Bulunan (TP) | Kaçırılan (FN) | Boşuna (FP) | Recall | Precision |
+|---|---|---|---|---|---|---|
+| 0.5 | 6 | 2 | 18 | 4 | %10 | %33 |
+| 0.3 | 13 | 4 | 16 | 9 | %20 | %31 |
+| 0.2 | 25 | 9 | 11 | 16 | %45 | %36 |
+| **0.15** | **33** | **11** | **9** | **22** | **%55** | **%33** |
+| 0.1 | 46 | 15 | 5 | 31 | %75 | %33 |
+
+- Eşik düştükçe bulunan ↑, boşuna çağrılan ↑; isabet hep ~%33.
+- **Karar: 0.15** (öğretmen azsa 0.2). Kaçırmak (kalma / okulu bırakma) boşuna etütten pahalı. Eşik bir **iş kararı**.
+- ⚠️ Eşik test setine bakılarak seçildi → biraz iyimser; raporda "yaklaşık %55". Doğrusu eşiği de CV ile seçmek.
+
+**Kararlar:** ölçüt **recall + ROC-AUC** · model **lojistik** · eşik **0.15**.
+**Sınıflandırma son sonuç:** CV AUC **0.78 ± 0.06**; eşik 0.15'te 20 kalandan **11**'i bulunuyor, **33** öğrenci etüde çağrılıyor.
+
 | English | Türkçe | Tek cümle |
 |---|---|---|
 | Exploratory Data Analysis (EDA) | Keşifsel veri analizi | Model kurmadan önce veriyi tanımak: dağılımlar, gruplar, tuhaflıklar. |
@@ -607,6 +633,9 @@ Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç b
 | Reverse causality | Ters nedensellik | Okun ters yönde olması (düşük not → ek ders). |
 | Max depth | En fazla derinlik | Ağacın üst üste sorabileceği en fazla soru sayısı. |
 | Mask / Boolean filter | Maske / mantıksal filtre | Her satır için True/False listesi; `X[maske]` True olanları alır. |
+| Stratify | Tabakalı bölme | Eğitim ve testte sınıf oranını aynı tutmak. |
+| Predicted probability | Tahmin edilen olasılık | `predict_proba`: her örneğin "1" olma olasılığı. |
+| Decision threshold | Karar eşiği | Olasılığın kaçtan büyüğüne "1" diyeceğimiz çizgi (varsayılan 0.5). |
 
 ---
 
@@ -629,7 +658,7 @@ Hafta 3'ten itibaren paralel: Titanic verisini bir SQLite veritabanına koyup Ha
 - [x] Oturum 2 — confusion matrix, precision, recall, F1 (`kod/ay-1/hafta-4/hafta-4-oturum-2-metrikler.ipynb`)
 - [x] Oturum 3 — eşik değeri, ROC eğrisi, AUC (`kod/ay-1/hafta-4/hafta-4-oturum-3-esik-roc.ipynb`) — bonus (`TunedThresholdClassifierCV`) yapılmadı
 - [x] Oturum 4 — regresyon: MAE, RMSE, R², doğrusal regresyon, ağaç, CV (`kod/ay-1/hafta-4/hafta-4-oturum-4-regresyon.ipynb`)
-- [ ] Kaggle projesi — uçtan uca (**teslim**) — veri: Student Performance; Oturum 1 (EDA) ✅ 2026-12-11 (`kod/ay-1/hafta-4/kaggle-proje/kaggle-oturum-1-eda.ipynb`), Oturum 2 (regresyon) ✅ 2026-12-14 (`kaggle-oturum-2-regresyon.ipynb`, `kaggle-oturum-2-bolum-2.ipynb`), sıradaki: Oturum 3 sınıflandırma — bkz. bölüm 11
+- [ ] Kaggle projesi — uçtan uca (**teslim**) — veri: Student Performance; Oturum 1 (EDA) ✅ 2026-12-11 (`kod/ay-1/hafta-4/kaggle-proje/kaggle-oturum-1-eda.ipynb`), Oturum 2 (regresyon) ✅ 2026-12-14, Oturum 3 (sınıflandırma) ✅ 2026-12-16 (`kaggle-oturum-3-siniflandirma.ipynb`), sıradaki: Oturum 4 rapor + README + GitHub — bkz. bölüm 11
 - [ ] SQL — 2. ders
 
 ## Sıradaki adım
