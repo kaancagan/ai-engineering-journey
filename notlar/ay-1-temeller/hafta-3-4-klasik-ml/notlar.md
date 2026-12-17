@@ -490,7 +490,8 @@ Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç b
 
 ## 11. Kaggle Projesi — Öğrenci Başarısı (teslim)
 
-**Klasör:** `kod/ay-1/hafta-4/kaggle-proje/` — veri `veri/` altında, SQLite veritabanı (`ogrenci.db`) notebook'un ilk hücresi tarafından oluşturulur.
+**Klasör (2026-12-17'den beri):** `projects/student-performance/` — iş başvuruları için **İngilizce** portföy projesi: `notebooks/01_eda` … `04_threshold_and_insights`, `data/`, `figures/`, `README.md`. SQLite veritabanı (`data/students.db`) 1. notebook tarafından oluşturulur.
+- Aşağıdaki tablodaki Türkçe ders notebook'ları (`kod/ay-1/hafta-4/kaggle-proje/`) repodan kaldırıldı, **git geçmişinde** duruyor: Oturum 1–3 → commit `62a4c04`, Oturum 4 → commit `bbc1a2d` (`git show bbc1a2d:kod/ay-1/hafta-4/kaggle-proje/kaggle-oturum-4-rapor.ipynb`).
 
 **Veri seçimi (2026-12-10):** *Student Performance* (Kaggle / UCI, `student-por.csv`). Portekiz'de 2 lisede Portekizce dersi alan **649 öğrenci, 33 sütun**, eksik değer yok. Notlar 0–20, **10+ geçer**. Seçilme nedeni: aynı veriden hem regresyon hem sınıflandırma doğal olarak çıkıyor; Titanic ve California'dan farklı.
 - ⚠️ Dosya **noktalı virgülle** ayrılmış → `pd.read_csv(..., sep=";")`.
@@ -508,7 +509,7 @@ Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç b
 | 1 | Problem tanımı, SQL'e yükleme, EDA | `kaggle-oturum-1-eda.ipynb` | ✅ Bitti (2026-12-11) — Alıştırma 5 yarım (`sex` ve `ORDER BY` eksik) |
 | 2 | Regresyon: one-hot encoding, aptal model, doğrusal, ağaç, CV, kararlar | `kaggle-oturum-2-regresyon.ipynb`, `kaggle-oturum-2-bolum-2.ipynb` | ✅ Bitti (2026-12-14) |
 | 3 | Sınıflandırma: precision/recall/F1/ROC-AUC, eşik seçimi | `kaggle-oturum-3-siniflandirma.ipynb` | ✅ Bitti (2026-12-16) |
-| 4 | Sonuç yazısı, README, GitHub | — | ⬜ |
+| 4 | Dürüst eşik kontrolü (CV), grafikler, müdüre mesaj, README, İngilizce portföy | `kaggle-oturum-4-rapor.ipynb` → `projects/student-performance/` | ✅ Bitti (2026-12-17) |
 
 ### 11.1 Oturum 1 bulguları (EDA)
 
@@ -618,6 +619,30 @@ Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç b
 **Kararlar:** ölçüt **recall + ROC-AUC** · model **lojistik** · eşik **0.15**.
 **Sınıflandırma son sonuç:** CV AUC **0.78 ± 0.06**; eşik 0.15'te 20 kalandan **11**'i bulunuyor, **33** öğrenci etüde çağrılıyor.
 
+### 11.5 Oturum 4 — Dürüst eşik ve teslim
+
+**`cross_val_predict(..., method="predict_proba")[:, 1]`:** veriyi 5 parçaya böler, her parçayı **onu hiç görmemiş** bir modelle puanlar → **649 öğrencinin hepsi** dürüst bir risk puanı alır (130 değil). `[:, 1]` = kalma olasılığı. AUC 0.774 (Oturum 3 ile aynı → sıralama değişmedi, kontrol edilen **eşik**).
+
+**Eşik tablosu (649 öğrenci, 100 kalan):**
+
+| Eşik | Çağrılan | Çağrılan % | Bulunan | Boşuna | Recall |
+|---|---|---|---|---|---|
+| 0.5 | 53 | 8 | 27 | 26 | %27 |
+| 0.3 | 101 | 16 | 43 | 58 | %43 |
+| 0.2 | 157 | 24 | 61 | 96 | %61 |
+| **0.15** | **193** | **30** | **70** | **123** | **%70** |
+| 0.1 | 258 | 40 | 77 | 181 | %77 |
+
+- **Sürpriz:** Oturum 3'teki %55 **kötümsermiş** → %70. Sebep iyimserlik değil **az örnek**: testte 20 kalan vardı, her biri recall'u 5 puan oynatıyordu. Küçük test seti **iki yöne de** yanıltabilir.
+- **Karar: 0.15 kaldı (kırılma noktası).** 0.2 → 0.15: bulunan her öğrenci için **3** kişi boşuna (+9 / +27). 0.15 → 0.1: **8** kişi boşuna (+7 / +58).
+- Hata: `savefig` **`show`'dan önce** gelmeli (`show` grafiği temizler). İkinci grafik ilk denemede çalıştırılmadığı için dosya oluşmamıştı.
+
+**Risk sürücüleri (lojistik, tüm veri):** `school_MS` +1.5, `failures` +1.0 (kalma başına), `higher_yes` −1.2. `paid_yes` +0.5 → ters nedensellik (`schoolsup` gibi). `Fjob_*`, `guardian_mother` küçük gruplar → gürültü.
+
+**Müdüre mesaj dili:** teknik kelime yok → "her 10 kalacaktan 7'si", "çağrılan her 3 öğrenciden 1'i gerçekten risk altında", "kimin riskli olduğunu söyler, nedenini değil".
+
+**Teslim:** proje İngilizceye çevrildi ve `projects/student-performance/` altına taşındı (iş başvuruları için). Eklenenler: sınırlamalar (az veri, aynı veride eşik seçimi, **adalet**: `sex`, `address` modelde → gruplara göre hata oranı kontrol edilmeli).
+
 | English | Türkçe | Tek cümle |
 |---|---|---|
 | Exploratory Data Analysis (EDA) | Keşifsel veri analizi | Model kurmadan önce veriyi tanımak: dağılımlar, gruplar, tuhaflıklar. |
@@ -636,6 +661,8 @@ Parçalar: 1 = Kuzey California, 2–3 = Los Angeles, 4 = LA'nın doğusu (iç b
 | Stratify | Tabakalı bölme | Eğitim ve testte sınıf oranını aynı tutmak. |
 | Predicted probability | Tahmin edilen olasılık | `predict_proba`: her örneğin "1" olma olasılığı. |
 | Decision threshold | Karar eşiği | Olasılığın kaçtan büyüğüne "1" diyeceğimiz çizgi (varsayılan 0.5). |
+| Out-of-fold prediction | Kat dışı tahmin | Her örneğin, onu görmemiş bir CV modelinden aldığı tahmin (`cross_val_predict`). |
+| Elbow | Kırılma noktası | Bir adım ötesinde kazancın birden pahalılaştığı nokta. |
 
 ---
 
@@ -658,7 +685,7 @@ Hafta 3'ten itibaren paralel: Titanic verisini bir SQLite veritabanına koyup Ha
 - [x] Oturum 2 — confusion matrix, precision, recall, F1 (`kod/ay-1/hafta-4/hafta-4-oturum-2-metrikler.ipynb`)
 - [x] Oturum 3 — eşik değeri, ROC eğrisi, AUC (`kod/ay-1/hafta-4/hafta-4-oturum-3-esik-roc.ipynb`) — bonus (`TunedThresholdClassifierCV`) yapılmadı
 - [x] Oturum 4 — regresyon: MAE, RMSE, R², doğrusal regresyon, ağaç, CV (`kod/ay-1/hafta-4/hafta-4-oturum-4-regresyon.ipynb`)
-- [ ] Kaggle projesi — uçtan uca (**teslim**) — veri: Student Performance; Oturum 1 (EDA) ✅ 2026-12-11 (`kod/ay-1/hafta-4/kaggle-proje/kaggle-oturum-1-eda.ipynb`), Oturum 2 (regresyon) ✅ 2026-12-14, Oturum 3 (sınıflandırma) ✅ 2026-12-16 (`kaggle-oturum-3-siniflandirma.ipynb`), sıradaki: Oturum 4 rapor + README + GitHub — bkz. bölüm 11
+- [x] Kaggle projesi — uçtan uca (**teslim**) — veri: Student Performance; Oturum 1 (EDA) ✅ 2026-12-11 (`kod/ay-1/hafta-4/kaggle-proje/kaggle-oturum-1-eda.ipynb`), Oturum 2 (regresyon) ✅ 2026-12-14, Oturum 3 (sınıflandırma) ✅ 2026-12-16 (`kaggle-oturum-3-siniflandirma.ipynb`), Oturum 4 (eşik + teslim) ✅ 2026-12-17 → **`projects/student-performance/`** (İngilizce portföy) — bkz. bölüm 11
 - [ ] SQL — 2. ders
 
 ## Sıradaki adım

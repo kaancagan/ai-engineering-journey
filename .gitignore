@@ -3,3 +3,4 @@ notlar/sql/image.png
 .DS_Store
 .ipynb_checkpoints/
 .env
+projects/student-performance/data/students.db

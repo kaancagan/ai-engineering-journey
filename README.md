@@ -1,30 +1,42 @@
 # AI Engineering Journey
 
-A 6-month self-study program to become an AI engineer — from Python and math fundamentals to LLMs, agents and MLOps. Started September 2026.
+A structured 6-month self-study program to become an AI engineer: from Python, math and classic machine learning to deep learning, LLMs, agents and MLOps. Started September 2026.
 
-Notes are mostly in Turkish; code is in Python and SQL.
+## Featured project
+
+### [Predicting student failure at the start of the school year →](projects/student-performance/)
+
+End-to-end classic ML on 649 students: SQL exploration, regression and classification with scikit-learn, and a recommendation a school principal can act on.
+
+- Caught and removed **data leakage** that inflated R² from 0.16 to 0.85.
+- Logistic regression with **ROC-AUC 0.78**. A tuned decision threshold catches **7 in 10** failing students, vs. fewer than 3 in 10 at the default threshold.
+- Chose the threshold as a **business trade-off**, then re-checked it with out-of-fold predictions on the full dataset.
+
+`Python` `pandas` `scikit-learn` `SQLite` `matplotlib`
 
 ## Roadmap
 
 | Month | Topic | Status |
 |---|---|---|
-| 1 | Foundations — Python, NumPy/Pandas, linear algebra, classic ML | In progress |
+| 1 | Foundations: Python, NumPy/pandas, linear algebra, statistics, classic ML | In progress |
 | 2 | Deep learning basics | — |
 | 3 | NLP, Transformers, intro to LLMs | — |
-| 4 | LLM engineering — fine-tuning, RAG | — |
+| 4 | LLM engineering: fine-tuning, RAG | — |
 | 5 | AI agents | — |
 | 6 | MLOps / LLMOps + capstone project | — |
 
-## Done so far
+## Month 1 highlights
 
-- **Week 1 — Python & data:** NumPy vectorization vs. Python loops (~75x faster), Pandas basics
-- **Week 2 — Linear algebra & statistics:** PCA from scratch with NumPy (first 2 components explain 58.7% of variance)
-- **Week 3 — First ML model:** Titanic survival with decision tree and logistic regression (81% test accuracy vs. 61.5% baseline)
-- **SQL week:** SELECT, GROUP BY, HAVING, LIKE, JOIN / LEFT JOIN on Titanic and Chinook databases; SQL + Python feature engineering (`CASE WHEN` → tree accuracy 81.0% → 84.9%)
+- **Python & data:** NumPy vectorization vs. Python loops (~75× faster), pandas fundamentals.
+- **Linear algebra & statistics:** PCA from scratch with NumPy (first 2 components explain 58.7 % of variance).
+- **First models (Titanic):** decision tree and logistic regression, 81 % test accuracy vs. a 61.5 % baseline.
+- **Model evaluation:** cross-validation, confusion matrix, precision / recall / F1, ROC-AUC, threshold tuning, regression metrics (MAE, RMSE, R²) on California Housing.
+- **SQL:** SELECT, GROUP BY, HAVING, JOIN / LEFT JOIN on Titanic and Chinook; SQL-based feature engineering lifted tree accuracy from 81.0 % to 84.9 %.
 
-## Structure
+## Repository structure
 
 ```
-kod/      code — Jupyter notebooks, SQL databases
-notlar/   notes for each week (Turkish)
+projects/   portfolio projects (English)
+kod/        weekly exercise notebooks and SQL practice
+notlar/     study notes (Turkish)
 ```
